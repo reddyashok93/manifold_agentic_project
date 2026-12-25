@@ -1,0 +1,10 @@
+.env
+venv/
+__pycache__/
+*.pyc
+/env/
+/venv/
+.venv/
+env_name
+session-week1-harness-2026-10-24/
+billing-demo/
