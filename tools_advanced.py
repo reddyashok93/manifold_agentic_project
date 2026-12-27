@@ -46,11 +46,11 @@ def sub_with_schema(a: int, b: int) -> int:
 
 llm = ChatOpenAI( model = "gpt-4o-mini", temperature = 0.3).bind_tools([add, sub_with_schema])
 
-messages = [HumanMessage(content = "what is the addition of 2 and 3")]
+messages = [HumanMessage(content = "who is the prime minister of india")]
 result = llm.invoke(messages)
 
 print("********************************")
-print(result)
+#print(result)
 print("********************************")
 
 messages.append(result)
