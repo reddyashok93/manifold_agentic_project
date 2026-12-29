@@ -2,8 +2,10 @@ import operator
 from typing import TypedDict, Annotated
 from langgraph.types import interrupt, Command
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import StateGraph, START, END
 import uuid
+import sqlite3
 
 
 
@@ -101,8 +103,11 @@ builder.add_edge("automatic_approval","execute_refund")
 builder.add_edge("execute_refund", END)
 builder.add_edge("reject_refund", END)
 
+conn = sqlite3.connect("refund.db", check_same_thread = False)
+memory = SqliteSaver(conn)
 
-graph = builder.compile(checkpointer=InMemorySaver())
+
+graph = builder.compile(checkpointer=memory)
 print(graph.get_graph().print_ascii())
 
 
