@@ -1,0 +1,29 @@
+An **adapter** is the part of the application that talks to another system. In this example, `adapters.py` stands between the workflow and the simulated Salesforce/SAP reads and ServiceNow task writes.
+
+If starting fresh, I’d create the adapter around the operations the workflow needs—not around every vendor API feature:
+
+```text
+read case and its invoice evidence
+look up a task by stable action identity
+create a task with that same identity
+```
+
+That keeps the workflow independent of whether the real systems are Salesforce, SAP, ServiceNow, or something else.
+
+### What the existing file demonstrates
+
+- **`make_case_tool`** simulates reading a case and invoice. It receives a `Principal` from application context, rather than letting model-generated tool arguments choose a tenant. The returned data includes identifiers and ownership fields that the workflow can validate.
+- **`TaskLedger`** simulates the task system. It stores a task and its receipt together, keyed by an action key.
+- **`UnknownWriteOutcome`** represents an important real-world condition: the task may have been created, but the client did not receive the response. The workflow must reconcile before trying a new write.
+
+### What to concentrate on as you create one
+
+1. **Keep the interface narrow.** Implement only the reads and writes this workflow requires. Don’t expose general-purpose access to vendor APIs.
+2. **Trust the right source for identity.** Tenant and permission information should come from authenticated application context—not model output or arbitrary request fields. The `DIRECTORY` in this project is a demo identity setup, not production authentication.
+3. **Validate data at the boundary.** Check the fields and ownership information returned by external systems before passing them into workflow state. A successful API response doesn’t necessarily mean the records are the right ones.
+4. **Design writes for retries.** Reuse a stable action identity, reject a retry if it changes the payload, and provide a way to look up a previous result. Don’t assume a real vendor supports the same idempotency behavior as the local SQLite simulator.
+5. **Represent uncertainty explicitly.** A timeout or lost response might mean the remote write succeeded. Model that as “unknown; reconcile,” not automatically as success or safe-to-retry failure.
+6. **Keep secrets and vendor details out of workflow state.** The adapter should own client configuration and map vendor-specific responses into the application’s simpler data shapes.
+7. **Make failures visible.** Translate expected vendor errors into meaningful outcomes, but don’t silently turn unexpected errors into empty evidence or successful-looking results.
+
+A sensible build order is: first make a fake adapter like this one and test the workflow against it; then implement a real adapter behind the same small interface. The current `adapters.py` is a simulator, not a live vendor integration.

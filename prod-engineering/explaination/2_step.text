@@ -1,0 +1,42 @@
+If you were building this workflow **from scratch**, I’d start with the business rules, then make `contracts.py` the first code file—not the agent or orchestration graph.
+
+### 1. Write down what must be true
+
+For this workflow, the core rule is: *a manager can approve an evidence-linked proposal, and the system creates one review task only for that approved proposal.*
+
+That sentence gives you the rules the code needs to enforce. Starting with the model would be premature: you’d be asking it to produce data before deciding what data is valid or what actions are allowed.
+
+### 2. Define the data contracts in `contracts.py`
+
+Read the existing file in this order:
+
+- **`CaseRequest`** — what the workflow accepts to identify a case.
+- **`Proposal`** — what the model may suggest. Its `Literal` action choices restrict the available actions; `Field` constraints limit fields like summary length.
+- **`Approval`** — what the approver must provide. `approved` is a Boolean, and the proposal hash binds approval to a particular proposal.
+- **`State`** — what must persist while the workflow pauses or resumes.
+- **`Principal`** — the identity and permissions the workflow uses.
+- **`digest` and `failed`** — helpers for binding approval to a proposal and representing a controlled failure.
+
+This is the foundation because it tells every later component what inputs and outputs it may exchange.
+
+One useful distinction in this code: `Proposal` checks the **shape** of a proposal; `validate_proposal` in `graph.py` checks whether it **matches the real evidence**. Both are needed. A proposal can have perfectly valid fields and still refer to the wrong invoice.
+
+### 3. Decide the tests that prove those rules
+
+Use `test_harness.py` to see how rules become checks: for example, rejection creates no task, unauthorized users are denied, and a changed or malformed approval cannot authorize a write.
+
+For a fresh build, I’d define those acceptance tests early. They clarify what the contracts and workflow must support.
+
+### 4. Build the integration boundary before the model workflow
+
+Next read `adapters.py`. It provides sample evidence and a task ledger, so the workflow can be tested without connecting to Salesforce, SAP, or ServiceNow. The stable action key illustrates how a retry can find the existing task instead of creating another.
+
+### 5. Then implement the state machine
+
+After the contracts, tests, and adapter boundaries are clear, follow `graph.py` from `read_case` through `reserve_call`, `propose`, validation, approval, execution, and reconciliation. The graph coordinates the work; it should rely on the contracts and adapters, not define a second version of their rules.
+
+### 6. Add the model last
+
+Finally, look at `models.py`. The planner produces a `Proposal`, but the application validates and authorizes it afterward. That makes the model replaceable and prevents model output from directly triggering the task write.
+
+**Short version:** understand the scenario → define contracts → specify tests → make adapters → implement the state machine → connect the model. Start with `contracts.py` because it’s the shared language for everything that follows.

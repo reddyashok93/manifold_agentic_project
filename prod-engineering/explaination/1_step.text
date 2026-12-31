@@ -1,0 +1,148 @@
+
+## Business scenario: disputed renewal charge
+
+### 1. Trigger
+
+A billing analyst receives a Salesforce case or selects an existing case.
+
+Example:
+
+- **Case:** `SF-1042`
+- **Tenant:** `acme-in`
+- **Customer report:** two charges for the same renewal
+- **Expected result:** a ServiceNow review task for the billing team
+
+The workflow does not approve a refund or change an invoice.
+
+---
+
+## 2. Actors
+
+| Actor | Responsibility |
+|---|---|
+| Billing analyst | Starts the investigation |
+| AI workflow | Summarizes evidence and proposes a review action |
+| Billing manager | Approves or rejects the exact proposal |
+| Salesforce | Authoritative source for the dispute case |
+| SAP | Authoritative source for invoice and accounting evidence |
+| ServiceNow | Destination for the approved review task |
+
+The model is an advisor, not an approver or financial authority.
+
+---
+
+## 3. Required evidence
+
+Before proposing anything, the workflow should identify:
+
+- The tenant
+- The case ID
+- The customer/account
+- The renewal period
+- The disputed invoice IDs
+- The invoice amount and currency
+- Whether the two charges correspond to the same renewal
+- Any existing review task
+
+The case and invoice must belong to the same tenant and account.
+
+The workflow should reject or stop if:
+
+- The invoice belongs to another tenant.
+- The case and invoice account do not match.
+- Required evidence is missing.
+- The amounts or currency cannot be verified.
+- The invoice is not the authoritative billing record.
+
+---
+
+## 4. Model responsibility
+
+The model should only produce:
+
+- A brief investigation summary
+- A review-task action
+- The case and invoice evidence references
+- A proposed task title and description
+
+It must not decide:
+
+- Whether the approver is authorized
+- Whether the evidence matches
+- Whether a task may be written
+- Whether a financial refund is allowed
+- Whether a failed write succeeded
+
+All of those decisions belong to deterministic code.
+
+---
+
+## 5. Approver decision
+
+The manager sees the exact proposal and evidence:
+
+> “Create one ServiceNow review task for duplicate renewal charge SAP-8841 under case SF-1042.”
+
+The approval must include:
+
+- Approval or rejection
+- The proposal hash
+- The current approver identity
+- A valid approval timestamp
+
+A manager must not be able to approve a modified proposal. If the proposal changes, the workflow requires a new approval.
+
+---
+
+## 6. Successful outcome
+
+The workflow creates exactly one ServiceNow review task containing:
+
+- The case identifier
+- The invoice identifier
+- The customer/account
+- A summary
+- The evidence references
+- The approving manager
+- A stable action identifier
+
+A success response should include:
+
+- Workflow status: `completed`
+- Task ID
+- Approval identity
+- Evidence identifiers
+- Final proposal receipt
+
+---
+
+## 7. Failure outcomes
+
+The workflow should distinguish:
+
+| Outcome | Meaning |
+|---|---|
+| `rejected` | A manager explicitly rejected the proposal |
+| `failed` | A known validation or technical failure occurred |
+| `completed` | The review task exists and was verified |
+| `needs_reconciliation` | The write result is uncertain |
+
+Examples:
+
+- Duplicate evidence: `EVIDENCE_MISMATCH`
+- Model keeps producing invalid proposals: `ITERATION_LIMIT`
+- Token budget exhausted: `TOKEN_BUDGET`
+- Manager approval expired: `APPROVAL_EXPIRED`
+- Unauthorized approver: `APPROVAL_FORBIDDEN`
+- Model call timed out: `MODEL_TIMEOUT`
+- Write response lost: `needs_reconciliation`
+
+---
+
+## 8. Scenario definition we should document
+
+A useful one-page specification is:
+
+> Given a tenant-authorized billing analyst, an existing Salesforce case, and an authoritative SAP invoice, the system may propose a ServiceNow review task when the case and invoice belong to the same account and the evidence links are valid. A currently authorized manager must approve the exact proposal. After approval, the system creates exactly one review task using a stable action identity. The workflow must remain recoverable if it restarts or if the external write response is lost.
+
+This is the business scenario to use as the starting document. The next step after it is to translate this into explicit input/output contracts and a state machine.

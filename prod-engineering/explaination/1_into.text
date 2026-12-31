@@ -1,0 +1,140 @@
+I would start **not with agents or LangChain**, but with the workflow boundaries and safety requirements.
+
+### 1. Clarify the business outcome
+
+Document the exact scenario:
+
+- Which case and invoice are involved?
+- Who can approve the proposal?
+- What systems hold authoritative data?
+- What action is allowed?
+- What happens on rejection, failure, timeout, or restart?
+
+For this folder, the outcome is: **create one ServiceNow-style review task for an approved, evidence-linked billing dispute**.
+
+### 2. Define the state machine
+
+Implement the workflow states before the model:
+
+```text
+new -> ready -> planning -> review
+                         |
+                         +-> approved -> completed
+                         +-> rejected
+                         +-> failed
+                         +-> needs_reconciliation
+```
+
+This ensures normal code still controls the process, even if the model fails.
+
+### 3. Add contracts and validation
+
+Start by defining Pydantic models for:
+
+- Requests
+- Case and invoice evidence
+- Model proposals
+- Approval
+- Failures
+- State and receipts
+
+Every external input should be treated as untrusted. In particular, proposals must be checked against the actual case and invoice.
+
+### 4. Build adapters before the agent
+
+Create separate interfaces for:
+
+- Salesforce case retrieval
+- SAP invoice retrieval
+- Task creation
+- Approval/provider integration
+- Durable checkpoint storage
+
+Keep the workflow code independent of LangGraph, LangChain, and vendors. This folder already separates these concerns.
+
+### 5. Implement deterministic security and policy
+
+Before model execution:
+
+- Identify the user from server-side authentication.
+- Restrict tenants and roles.
+- Recheck approval permissions during resume.
+- Verify that approval is for the exact proposal.
+- Enforce approval expiry.
+- Prevent caller-controlled claims or tenant IDs.
+
+### 6. Implement the model as a bounded component
+
+The model should only:
+
+- Read normalized evidence.
+- Produce a structured proposal.
+- Provide a short summary.
+
+Code, not the model, should decide:
+
+- Whether evidence matches.
+- Whether the action is authorized.
+- Whether the budget is available.
+- Whether the workflow may continue.
+- Whether an external write is allowed.
+
+### 7. Add human approval
+
+Pause at the review state, persist the proposal, and present the exact proposal digest to the approver.
+
+On resume, verify:
+
+- The approver has current manager permission.
+- The proposal hash is unchanged.
+- The approval has not expired.
+- The action identity is still valid.
+
+### 8. Build external-write recovery
+
+External tasks and local checkpoints cannot be committed atomically.
+
+Use a stable action identity and reconcile:
+
+- Task write may succeed and response may be lost.
+- Process may crash after the write.
+- The next process run may retry.
+- Reconciliation must find or safely create exactly one task.
+
+### 9. Test realistic failure scenarios
+
+Prioritize scenarios such as:
+
+- Model loop
+- Token-budget exhaustion
+- Invalid model output
+- Wrong invoice evidence
+- Approval rejection or expiry
+- Process crash after a write
+- Lost write response
+- Unauthorized inspection
+- Concurrent execution
+
+This folder's `tests/test_harness.py` is a useful template.
+
+### 10. Add operational capabilities
+
+Only after core behavior works, add:
+
+- Metrics and traces
+- Structured audit events
+- Secrets management
+- Deployment and scaling
+- Database migrations
+- Backups and retention
+- Alerting and runbooks
+- Cost and usage monitoring
+- CI/CD
+
+### Recommended first three implementation tasks
+
+1. Define the workflow contracts and state machine.
+2. Implement the read tools and deterministic policy checks.
+3. Add the model proposal and human approval pause.
+
+The best first checkpoint is: **start a workflow, produce a validated proposal, pause for approval, resume safely, and create exactly one test task**.
