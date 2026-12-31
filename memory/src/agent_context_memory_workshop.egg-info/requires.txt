@@ -1,0 +1,12 @@
+langchain==1.4.4
+langgraph==1.2.14
+langchain-openai==1.7.0
+langgraph-checkpoint-postgres==3.2.0
+psycopg[binary,pool]==3.3.6
+pydantic==2.14.0
+pydantic-settings==2.15.0
+python-dotenv<2,>=1
+tiktoken==0.14.0
+
+[dev]
+pytest==9.1.1

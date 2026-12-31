@@ -1,0 +1,21 @@
+name: manifold-memory-workshop
+services:
+  db:
+    image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+    environment:
+      POSTGRES_DB: memory_lab
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${MEMORY_ADMIN_PASSWORD:?Run ./memory.sh configure first}
+    ports:
+      - "127.0.0.1:${MEMORY_PG_PORT:-55439}:5432"
+    volumes:
+      - memory_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d memory_lab"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+    shm_size: 128mb
+volumes:
+  memory_pgdata:
